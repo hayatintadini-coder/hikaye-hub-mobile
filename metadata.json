@@ -1,0 +1,6 @@
+{
+  "name": "Anlatı",
+  "description": "Çeşitli kategorilerde hikayeler keşfedip paylaşabileceğin modern topluluk ve okuma uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

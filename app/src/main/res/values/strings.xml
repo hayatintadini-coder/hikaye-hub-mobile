@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Anlatı</string>
+    <string name="auth_tagline">Hikayelerin buluştuğu sıcak bir köşe.</string>
+    <string name="auth_subtitle">Kendi öykülerini yaz, farklı dünyalardan anlatıları keşfet, beğen ve yorumlarla sohbete katıl.</string>
+    <string name="auth_sign_in_google">Google ile Giriş Yap</string>
+    <string name="auth_privacy_note">Hesabın yalnızca hikayelerini güvenle saklamak ve paylaşmak için kullanılır.</string>
+    <string name="nav_discover">Keşfet</string>
+    <string name="nav_saved">Kaydedilenler</string>
+    <string name="nav_my_stories">Hikayelerim</string>
+    <string name="nav_profile">Profil</string>
+    <string name="action_write_story">Hikaye Yaz</string>
+    <string name="action_publish">Yayınla</string>
+    <string name="action_save_draft">Taslak Kaydet</string>
+    <string name="action_update">Güncelle</string>
+    <string name="action_delete">Sil</string>
+    <string name="action_cancel">Vazgeç</string>
+    <string name="action_retry">Tekrar Dene</string>
+    <string name="action_share">Paylaş</string>
+    <string name="action_sign_out">Çıkış Yap</string>
+    <string name="search_placeholder">Başlık, yazar veya etiket ara…</string>
+    <string name="empty_discover_title">İlk hikaye senin olabilir</string>
+    <string name="empty_discover_subtitle">Topluluk henüz yeni başlıyor. İlk anlatıyı paylaşarak sayfaları renklendir.</string>
+    <string name="empty_saved_title">Henüz kaydedilen hikaye yok</string>
+    <string name="empty_saved_subtitle">Beğendiğin hikayeleri yer imi simgesiyle buraya ekleyip dilediğinde okuyabilirsin.</string>
+    <string name="empty_mine_title">Kalemini eline almaya hazır mısın?</string>
+    <string name="empty_mine_subtitle">Aklındaki bir anıyı, gezi notunu ya da kurgu öyküyü taslak olarak başlatabilir veya hemen yayınlayabilirsin.</string>
+</resources>

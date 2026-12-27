@@ -1,0 +1,260 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(value) {
+      return value in ['KURGU', 'GEZI', 'ANI', 'GIZEM', 'DOGA', 'SIIR', 'BILIM_KURGU', 'GUNLUK'];
+    }
+
+    function isValidCoverTheme(value) {
+      return value in ['TRAVEL', 'MYSTERY', 'NATURE', 'DESK', 'WARM_PAPER', 'NIGHT_INK'];
+    }
+
+    function isValidVisibility(value) {
+      return value in ['PUBLISHED', 'DRAFT'];
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('favoriteCategory' in data) || isValidCategory(data.favoriteCategory)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStory(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+             data.summary is string && data.summary.size() <= 240 &&
+             data.content is string && data.content.size() >= 10 && data.content.size() <= 20000 &&
+             isValidCategory(data.category) &&
+             isValidCoverTheme(data.coverTheme) &&
+             data.tags is list && data.tags.size() <= 5 &&
+             (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 24)) &&
+             isValidVisibility(data.visibility) &&
+             data.readMinutes is int && data.readMinutes >= 1 && data.readMinutes <= 120 &&
+             data.likeCount is int && data.likeCount >= 0 &&
+             data.commentCount is int && data.commentCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStoryLike(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidComment(data) {
+      return data.storyId is string && isValidId(data.storyId) &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 600 &&
+             data.storyVisibility == 'PUBLISHED' &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBookmark(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.storyId is string && isValidId(data.storyId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.summary is string && data.summary.size() <= 240 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             isValidCategory(data.category) &&
+             isValidCoverTheme(data.coverTheme) &&
+             data.readMinutes is int && data.readMinutes >= 1 && data.readMinutes <= 120 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- /users/{userId} (strictly owner-isolated, no PII stored) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'bio', 'favoriteCategory', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'favoriteCategory', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // --- /users/{userId}/bookmarks/{storyId} ---
+      match /bookmarks/{storyId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(storyId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(storyId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().storyId == storyId &&
+                         incoming().keys().hasAll(['userId', 'storyId', 'title', 'summary', 'authorName', 'category', 'coverTheme', 'readMinutes', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'storyId', 'title', 'summary', 'authorName', 'category', 'coverTheme', 'readMinutes', 'createdAt']) &&
+                         isValidBookmark(incoming());
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(storyId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- /stories/{storyId} ---
+    match /stories/{storyId} {
+      allow get: if isSignedIn() &&
+                    isValidId(storyId) &&
+                    (existing().visibility == 'PUBLISHED' || existing().authorId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (existing().visibility == 'PUBLISHED' || existing().authorId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(storyId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().likeCount == 0 &&
+                       incoming().commentCount == 0 &&
+                       incoming().keys().hasAll([
+                         'authorId', 'authorName', 'title', 'summary', 'content',
+                         'category', 'coverTheme', 'tags', 'visibility',
+                         'readMinutes', 'likeCount', 'commentCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorId', 'authorName', 'title', 'summary', 'content',
+                         'category', 'coverTheme', 'tags', 'visibility',
+                         'readMinutes', 'likeCount', 'commentCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidStory(incoming());
+
+      allow update: if isSignedIn() && isValidId(storyId) && isValidStory(incoming()) && (
+        // Action 1: Author edits story content/metadata (immutable authorId & createdAt)
+        (
+          existing().authorId == request.auth.uid &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().likeCount == existing().likeCount &&
+          incoming().commentCount == existing().commentCount &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'authorName', 'title', 'summary', 'content', 'category',
+            'coverTheme', 'tags', 'visibility', 'readMinutes', 'updatedAt'
+          ])
+        ) ||
+        // Action 2: Reader toggles like atomically with /likes/{uid} doc (exists/existsAfter)
+        (
+          existing().visibility == 'PUBLISHED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['likeCount']) &&
+          (
+            (
+              incoming().likeCount == existing().likeCount + 1 &&
+              !exists(/databases/$(database)/documents/stories/$(storyId)/likes/$(request.auth.uid)) &&
+              existsAfter(/databases/$(database)/documents/stories/$(storyId)/likes/$(request.auth.uid))
+            ) ||
+            (
+              incoming().likeCount == existing().likeCount - 1 &&
+              exists(/databases/$(database)/documents/stories/$(storyId)/likes/$(request.auth.uid)) &&
+              !existsAfter(/databases/$(database)/documents/stories/$(storyId)/likes/$(request.auth.uid))
+            )
+          )
+        ) ||
+        // Action 3: Reader adds/removes a comment (+1 or -1) on a published story
+        (
+          existing().visibility == 'PUBLISHED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['commentCount']) &&
+          (
+            incoming().commentCount == existing().commentCount + 1 ||
+            incoming().commentCount == existing().commentCount - 1
+          )
+        )
+      );
+
+      allow delete: if isSignedIn() && isValidId(storyId) && existing().authorId == request.auth.uid;
+
+      // --- /stories/{storyId}/likes/{userId} ---
+      match /likes/{userId} {
+        allow get: if isSignedIn() && isValidId(storyId) && isValidId(userId) && request.auth.uid == userId;
+        allow list: if false;
+
+        allow create: if isSignedIn() &&
+                         isValidId(storyId) &&
+                         isValidId(userId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                         isValidStoryLike(incoming()) &&
+                         get(/databases/$(database)/documents/stories/$(storyId)).data.visibility == 'PUBLISHED';
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(storyId) && isValidId(userId) && request.auth.uid == userId;
+      }
+
+      // --- /stories/{storyId}/comments/{commentId} ---
+      match /comments/{commentId} {
+        allow get: if isSignedIn() &&
+                      isValidId(storyId) &&
+                      isValidId(commentId) &&
+                      existing().storyVisibility == 'PUBLISHED';
+
+        allow list: if isSignedIn() && existing().storyVisibility == 'PUBLISHED';
+
+        allow create: if isSignedIn() &&
+                         isValidId(storyId) &&
+                         isValidId(commentId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().storyId == storyId &&
+                         incoming().storyVisibility == 'PUBLISHED' &&
+                         incoming().keys().hasAll(['storyId', 'authorId', 'authorName', 'text', 'storyVisibility', 'createdAt']) &&
+                         incoming().keys().hasOnly(['storyId', 'authorId', 'authorName', 'text', 'storyVisibility', 'createdAt']) &&
+                         isValidComment(incoming()) &&
+                         get(/databases/$(database)/documents/stories/$(storyId)).data.visibility == 'PUBLISHED';
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+                         isValidId(storyId) &&
+                         isValidId(commentId) &&
+                         existing().authorId == request.auth.uid;
+      }
+    }
+  }
+}

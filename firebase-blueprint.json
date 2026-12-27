@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private author preferences and display profile scoped to the authenticated user. Contains no PII such as email or phone.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID matching request.auth.uid."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public pen name displayed on authored stories and comments (1-60 chars)."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short author biography (0-240 chars)."
+        },
+        "favoriteCategory": {
+          "type": "string",
+          "enum": ["KURGU", "GEZI", "ANI", "GIZEM", "DOGA", "SIIR", "BILIM_KURGU", "GUNLUK"],
+          "description": "Preferred reading category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "A literary story published to the community or saved as a private draft by its author.",
+      "type": "object",
+      "properties": {
+        "authorId": {
+          "type": "string",
+          "description": "Creator UID matching request.auth.uid."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Denormalized author display name (1-60 chars)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Story title (3-120 chars)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Short teaser excerpt shown on cards (0-240 chars)."
+        },
+        "content": {
+          "type": "string",
+          "description": "Full story body text (10-20000 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["KURGU", "GEZI", "ANI", "GIZEM", "DOGA", "SIIR", "BILIM_KURGU", "GUNLUK"],
+          "description": "Story genre category."
+        },
+        "coverTheme": {
+          "type": "string",
+          "enum": ["TRAVEL", "MYSTERY", "NATURE", "DESK", "WARM_PAPER", "NIGHT_INK"],
+          "description": "Editorial cover artwork preset."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 5 short lowercase topic tags."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLISHED", "DRAFT"],
+          "description": "PUBLISHED stories are readable by signed-in users; DRAFT stories are private to the author."
+        },
+        "readMinutes": {
+          "type": "integer",
+          "description": "Estimated reading time in minutes (1-120)."
+        },
+        "likeCount": {
+          "type": "integer",
+          "description": "Total likes synchronized atomically with the likes subcollection."
+        },
+        "commentCount": {
+          "type": "integer",
+          "description": "Total comments synchronized atomically with the comments subcollection."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "title",
+        "summary",
+        "content",
+        "category",
+        "coverTheme",
+        "tags",
+        "visibility",
+        "readMinutes",
+        "likeCount",
+        "commentCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoryLike": {
+      "title": "StoryLike",
+      "description": "Per-user like marker ensuring a reader can like a story once.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID of the reader who liked the story."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "StoryComment": {
+      "title": "StoryComment",
+      "description": "Reader comment on a published story.",
+      "type": "object",
+      "properties": {
+        "storyId": {
+          "type": "string",
+          "description": "Parent story document ID."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Comment author UID matching request.auth.uid."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Denormalized commenter display name (1-60 chars)."
+        },
+        "text": {
+          "type": "string",
+          "description": "Comment body text (1-600 chars)."
+        },
+        "storyVisibility": {
+          "type": "string",
+          "enum": ["PUBLISHED"],
+          "description": "Denormalized parent visibility enabling zero-lookup list rules."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["storyId", "authorId", "authorName", "text", "storyVisibility", "createdAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "User-saved story reference with denormalized preview metadata for fast library rendering.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching request.auth.uid."
+        },
+        "storyId": {
+          "type": "string",
+          "description": "Referenced story document ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Cached story title (1-120 chars)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Cached story excerpt (0-240 chars)."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Cached author display name (1-60 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["KURGU", "GEZI", "ANI", "GIZEM", "DOGA", "SIIR", "BILIM_KURGU", "GUNLUK"],
+          "description": "Cached story category."
+        },
+        "coverTheme": {
+          "type": "string",
+          "enum": ["TRAVEL", "MYSTERY", "NATURE", "DESK", "WARM_PAPER", "NIGHT_INK"],
+          "description": "Cached cover artwork preset."
+        },
+        "readMinutes": {
+          "type": "integer",
+          "description": "Cached estimated reading time (1-120)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "storyId",
+        "title",
+        "summary",
+        "authorName",
+        "category",
+        "coverTheme",
+        "readMinutes",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only author profile and preferences (no PII)."
+    },
+    "/users/{userId}/bookmarks/{storyId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Saved stories library strictly isolated to the owning user."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Community-published stories and author-private drafts."
+    },
+    "/stories/{storyId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/StoryLike" },
+      "description": "Per-user like markers synchronized atomically with story likeCount."
+    },
+    "/stories/{storyId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/StoryComment" },
+      "description": "Reader comments on published stories."
+    }
+  }
+}
